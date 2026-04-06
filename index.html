@@ -8,35 +8,45 @@
     <style>
         .tab-content { display: none; }
         .tab-content.active { display: block; }
+        /* テーブルのヘッダーを固定するためのスタイル */
+        .table-container { max-height: 70vh; overflow-y: auto; }
+        th { position: sticky; top: 0; background-color: #f3f4f6; z-index: 1; }
     </style>
 </head>
 <body class="bg-blue-50 text-gray-800 font-sans min-h-screen">
 
-    <nav class="bg-white shadow-md p-4 sticky top-0 z-10">
-        <div class="max-w-md mx-auto flex justify-around text-sm font-bold text-gray-600">
-            <button onclick="switchTab('dashboard')" class="hover:text-blue-600">成績表</button>
-            <button onclick="switchTab('members')" class="hover:text-blue-600">メンバー</button>
-            <button onclick="switchTab('register')" class="hover:text-blue-600">成績登録</button>
-            <button onclick="switchTab('history')" class="hover:text-blue-600">対戦履歴</button>
+    <nav class="bg-white shadow-md p-4 sticky top-0 z-20">
+        <div class="max-w-2xl mx-auto flex justify-between text-sm font-bold text-gray-600">
+            <button onclick="switchTab('dashboard')" class="hover:text-blue-600 flex-1 text-center">成績表</button>
+            <button onclick="switchTab('members')" class="hover:text-blue-600 flex-1 text-center">メンバー</button>
+            <button onclick="switchTab('register')" class="hover:text-blue-600 flex-1 text-center">成績登録</button>
+            <button onclick="switchTab('history')" class="hover:text-blue-600 flex-1 text-center">対戦履歴</button>
         </div>
     </nav>
 
-    <div class="max-w-md mx-auto p-4">
+    <div class="max-w-3xl mx-auto p-4">
+        
         <div id="dashboard" class="tab-content active">
             <h2 class="text-xl font-bold mb-4">成績表</h2>
-            <div class="bg-white rounded-lg shadow overflow-x-auto">
-                <table class="w-full text-center text-sm border-collapse">
+            <div class="bg-white rounded-lg shadow overflow-x-auto table-container">
+                <table class="w-full text-center text-sm border-collapse min-w-[600px]">
                     <thead class="bg-gray-100 border-b">
                         <tr>
-                            <th class="p-2 border-r">プレイヤー</th>
-                            <th class="p-2 border-r">対局数</th>
-                            <th class="p-2 border-r">合計Pt</th>
-                            <th class="p-2">平均着順</th>
+                            <th class="p-2 border-r whitespace-nowrap">プレイヤー</th>
+                            <th class="p-2 border-r whitespace-nowrap">対局数</th>
+                            <th class="p-2 border-r whitespace-nowrap">合計Pt</th>
+                            <th class="p-2 border-r whitespace-nowrap">平均着順</th>
+                            <th class="p-2 border-r whitespace-nowrap">平均点</th>
+                            <th class="p-2 border-r whitespace-nowrap">トップ率</th>
+                            <th class="p-2 border-r whitespace-nowrap">連対率</th>
+                            <th class="p-2 border-r whitespace-nowrap">ラス回避</th>
+                            <th class="p-2 whitespace-nowrap">とび率</th>
                         </tr>
                     </thead>
                     <tbody id="ranking-body"></tbody>
                 </table>
             </div>
+            <p class="text-xs text-gray-500 mt-2">※表は横にスクロールできます。</p>
         </div>
 
         <div id="members" class="tab-content">
@@ -52,9 +62,11 @@
             <h2 class="text-xl font-bold mb-4">成績登録</h2>
             <div class="bg-white p-4 rounded-lg shadow">
                 <div class="mb-4">
+                    <label class="block text-sm font-bold mb-1">日付</label>
                     <input type="date" id="game-date" class="w-full border p-2 rounded">
                 </div>
                 <div class="mb-4">
+                    <label class="block text-sm font-bold mb-1">レート (1Ptあたり)</label>
                     <select id="game-rate" class="w-full border p-2 rounded">
                         <option value="30">30円</option>
                         <option value="50">50円</option>
@@ -62,7 +74,7 @@
                     </select>
                 </div>
                 <div id="player-inputs" class="space-y-4 mb-4"></div>
-                <div class="text-right text-sm text-gray-500 mb-4">スコア合計 = <span id="total-score">0</span></div>
+                <div class="text-right text-sm text-gray-500 mb-4 font-bold">スコア合計 = <span id="total-score">0</span></div>
                 <button onclick="registerGame()" class="w-full bg-blue-600 text-white font-bold py-3 rounded">この成績を登録する</button>
             </div>
         </div>
@@ -77,21 +89,15 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
         import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
 
-        // =========================================================
-        // ↓↓↓ Firebaseの設定をここに貼り付けます ↓↓↓
-        // =========================================================
         const firebaseConfig = {
-  apiKey: "AIzaSyDAL8j6w244yoc_sZEeJyae3-b9lfDmtLo",
-  authDomain: "koenji-d4dcc.firebaseapp.com",
-  projectId: "koenji-d4dcc",
-  storageBucket: "koenji-d4dcc.firebasestorage.app",
-  messagingSenderId: "898444529856",
-  appId: "1:898444529856:web:125135a576f69231acdd25",
-  measurementId: "G-HL2HKHSJ2P"
-};
-        // =========================================================
-        // ↑↑↑ ここまで ↑↑↑
-        // =========================================================
+            apiKey: "AIzaSyDAL8j6w244yoc_sZEeJyae3-b9lfDmtLo",
+            authDomain: "koenji-d4dcc.firebaseapp.com",
+            projectId: "koenji-d4dcc",
+            storageBucket: "koenji-d4dcc.firebasestorage.app",
+            messagingSenderId: "898444529856",
+            appId: "1:898444529856:web:125135a576f69231acdd25",
+            measurementId: "G-HL2HKHSJ2P"
+        };
 
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
@@ -99,7 +105,7 @@
         let members = [];
         let games = [];
 
-        // 起動時にFirebaseからデータを読み込む
+        // 初期読み込み
         async function loadData() {
             try {
                 const membersSnap = await getDocs(collection(db, "members"));
@@ -114,14 +120,13 @@
                 renderHistory();
                 renderDashboard();
             } catch (e) {
-                console.error("データの読み込みに失敗しました", e);
-                alert("データベースに接続できません。Firebaseの設定とセキュリティルールを確認してください。");
+                console.error(e);
+                alert("データの読み込みに失敗しました。ローカルファイルとして開いているか、Firebaseのルール設定が原因の可能性があります。\nエラー詳細: " + e.message);
             }
         }
 
         window.onload = loadData;
 
-        // タブ切り替え
         window.switchTab = (tabId) => {
             document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
             document.getElementById(tabId).classList.add('active');
@@ -129,7 +134,7 @@
             if(tabId === 'register') renderPlayerInputs();
         }
 
-        // メンバー追加 (Firebaseに保存)
+        // メンバー追加
         window.addMember = async () => {
             const nameInput = document.getElementById('new-member-name');
             const name = nameInput.value.trim();
@@ -142,11 +147,12 @@
                 renderMembers();
                 renderPlayerInputs();
             } catch (e) {
-                console.error("エラー", e);
+                console.error(e);
+                alert("追加できませんでした: " + e.message);
             }
         }
 
-        // メンバー削除 (Firebaseから削除)
+        // メンバー削除
         window.deleteMember = async (id) => {
             if(!confirm('削除しますか？')) return;
             try {
@@ -155,11 +161,12 @@
                 renderMembers();
                 renderPlayerInputs();
             } catch (e) {
-                console.error("エラー", e);
+                console.error(e);
+                alert("削除できませんでした: " + e.message);
             }
         }
 
-        // 成績登録 (Firebaseに保存)
+        // 成績登録
         window.registerGame = async () => {
             const date = document.getElementById('game-date').value;
             const rate = document.getElementById('game-rate').value;
@@ -172,10 +179,12 @@
                 const score = Number(scores[i].value);
                 if(!memberId) return alert('4人全員を選択してください');
                 
+                // 3万点返しの場合の基本ポイント計算（ウマ・オカは別途調整が必要です）
                 let point = (score - 30000) / 1000; 
                 gameResults.push({ memberId, score, point });
             }
 
+            // スコア順に並び替えて順位付与
             gameResults.sort((a, b) => b.score - a.score);
             gameResults.forEach((res, index) => res.rank = index + 1);
 
@@ -184,43 +193,49 @@
             try {
                 const docRef = await addDoc(collection(db, "games"), newGame);
                 games.push({ id: docRef.id, ...newGame });
-                alert('登録しました！');
+                alert('成績を登録しました！');
+                
+                // 入力欄をリセット
+                scores.forEach(input => input.value = '');
+                document.getElementById('total-score').innerText = '0';
+                
                 switchTab('history');
                 renderHistory();
                 renderDashboard();
             } catch (e) {
-                console.error("エラー", e);
+                console.error(e);
+                alert("登録できませんでした: " + e.message);
             }
         }
 
-        // 合計点数計算
         window.calculateTotal = () => {
             const scores = Array.from(document.querySelectorAll('.player-score')).map(el => Number(el.value) || 0);
             document.getElementById('total-score').innerText = scores.reduce((a, b) => a + b, 0);
         }
 
-        // --- 画面への描画処理 ---
+        // --- 画面描画ロジック ---
         function renderMembers() {
             const list = document.getElementById('member-list');
             list.innerHTML = members.map(m => `
-                <div class="bg-white p-3 rounded shadow flex justify-between items-center">
+                <div class="bg-white p-3 rounded shadow flex justify-between items-center border-l-4 border-blue-400">
                     <span class="font-bold">${m.name}</span>
-                    <button onclick="deleteMember('${m.id}')" class="bg-red-100 text-red-600 px-3 py-1 rounded text-sm">削除</button>
+                    <button onclick="deleteMember('${m.id}')" class="bg-red-50 hover:bg-red-100 text-red-500 px-3 py-1 rounded text-sm transition">削除</button>
                 </div>
             `).join('');
         }
 
         function renderPlayerInputs() {
             const container = document.getElementById('player-inputs');
-            const memberOptions = `<option value="">選択してください</option>` + 
+            const memberOptions = `<option value="">プレイヤーを選択</option>` + 
                                   members.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
             
             let html = '';
             for(let i=0; i<4; i++) {
                 html += `
-                <div class="flex space-x-2 border-b pb-2">
+                <div class="flex items-center space-x-2 border-b pb-3 mb-3">
+                    <span class="text-gray-500 font-bold w-6 text-center">${i+1}</span>
                     <select class="player-select flex-1 border p-2 rounded bg-gray-50">${memberOptions}</select>
-                    <input type="number" class="player-score w-24 border p-2 rounded text-right" placeholder="点数" oninput="calculateTotal()">
+                    <input type="number" step="100" class="player-score w-28 border p-2 rounded text-right font-bold" placeholder="持ち点" oninput="calculateTotal()">
                 </div>`;
             }
             container.innerHTML = html;
@@ -234,20 +249,26 @@
                 const resultsHtml = game.results.map(r => {
                     const member = members.find(m => m.id === r.memberId);
                     const name = member ? member.name : '不明';
-                    const ptColor = r.point > 0 ? 'text-blue-600' : (r.point < 0 ? 'text-red-600' : 'text-gray-600');
-                    return `<div class="flex justify-between text-sm border-b py-1 border-dashed">
-                                <span>${name}</span>
-                                <span class="font-bold ${ptColor}">${r.point > 0 ? '+' : ''}${r.point.toFixed(1)} pt</span>
+                    const ptColor = r.point > 0 ? 'text-blue-600' : (r.point < 0 ? 'text-red-500' : 'text-gray-600');
+                    return `<div class="flex justify-between items-center text-sm border-b py-2 border-dashed last:border-0">
+                                <div>
+                                    <span class="inline-block w-6 text-xs text-gray-400 text-center">${r.rank}位</span>
+                                    <span class="font-bold ml-1">${name}</span>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-xs text-gray-500 mr-2">${r.score}点</span>
+                                    <span class="font-bold ${ptColor}">${r.point > 0 ? '+' : ''}${r.point.toFixed(1)}</span>
+                                </div>
                             </div>`;
                 }).join('');
 
                 return `
-                <div class="bg-white p-4 rounded shadow">
-                    <div class="text-xs text-gray-500 mb-2 font-bold flex justify-between">
-                        <span>${game.date}</span>
-                        <span>レート: ${game.rate}円</span>
+                <div class="bg-white p-4 rounded-lg shadow mb-4 border-t-4 border-blue-500">
+                    <div class="text-xs text-gray-500 mb-3 font-bold flex justify-between items-center bg-gray-50 p-2 rounded">
+                        <span>🗓 ${game.date}</span>
+                        <span>💰 レート: ${game.rate}円</span>
                     </div>
-                    <div class="bg-blue-50 p-2 rounded">
+                    <div>
                         ${resultsHtml}
                     </div>
                 </div>`;
@@ -259,7 +280,8 @@
             let stats = {};
 
             members.forEach(m => {
-                stats[m.id] = { name: m.name, games: 0, totalPoint: 0, ranks: [] };
+                // 順位カウント配列 [ダミー, 1位, 2位, 3位, 4位]
+                stats[m.id] = { name: m.name, games: 0, totalPoint: 0, totalScore: 0, ranks: [0, 0, 0, 0, 0], tobi: 0 };
             });
 
             games.forEach(game => {
@@ -267,23 +289,39 @@
                     if(stats[res.memberId]) {
                         stats[res.memberId].games++;
                         stats[res.memberId].totalPoint += res.point;
-                        stats[res.memberId].ranks.push(res.rank);
+                        stats[res.memberId].totalScore += res.score;
+                        stats[res.memberId].ranks[res.rank]++;
+                        if(res.score < 0) stats[res.memberId].tobi++; // 持ち点がマイナスなら「とび」
                     }
                 });
             });
 
             body.innerHTML = Object.values(stats)
                 .filter(s => s.games > 0)
-                .sort((a, b) => b.totalPoint - a.totalPoint)
+                .sort((a, b) => b.totalPoint - a.totalPoint) // 合計ポイント順に並び替え
                 .map(s => {
-                    const avgRank = (s.ranks.reduce((a,b)=>a+b, 0) / s.games).toFixed(2);
-                    const ptColor = s.totalPoint > 0 ? 'text-blue-600' : 'text-red-600';
+                    const g = s.games;
+                    // 各種データの計算
+                    const avgRank = ((s.ranks[1]*1 + s.ranks[2]*2 + s.ranks[3]*3 + s.ranks[4]*4) / g).toFixed(2);
+                    const avgScore = Math.round(s.totalScore / g);
+                    const topRate = ((s.ranks[1] / g) * 100).toFixed(1);
+                    const rentaiRate = (((s.ranks[1] + s.ranks[2]) / g) * 100).toFixed(1);
+                    const avoidLastRate = (((s.ranks[1] + s.ranks[2] + s.ranks[3]) / g) * 100).toFixed(1);
+                    const tobiRate = ((s.tobi / g) * 100).toFixed(1);
+                    
+                    const ptColor = s.totalPoint > 0 ? 'text-blue-600' : (s.totalPoint < 0 ? 'text-red-500' : 'text-gray-800');
+
                     return `
-                    <tr class="border-b">
-                        <td class="p-2 border-r font-bold text-blue-700">${s.name}</td>
-                        <td class="p-2 border-r">${s.games}</td>
-                        <td class="p-2 border-r font-bold ${ptColor}">${s.totalPoint > 0 ? '+' : ''}${s.totalPoint.toFixed(1)}</td>
-                        <td class="p-2">${avgRank}</td>
+                    <tr class="border-b hover:bg-gray-50 transition">
+                        <td class="p-3 border-r font-bold text-blue-700 whitespace-nowrap">${s.name}</td>
+                        <td class="p-3 border-r">${g}</td>
+                        <td class="p-3 border-r font-bold ${ptColor} whitespace-nowrap">${s.totalPoint > 0 ? '+' : ''}${s.totalPoint.toFixed(1)}</td>
+                        <td class="p-3 border-r">${avgRank}</td>
+                        <td class="p-3 border-r text-gray-600">${avgScore}</td>
+                        <td class="p-3 border-r">${topRate}%</td>
+                        <td class="p-3 border-r">${rentaiRate}%</td>
+                        <td class="p-3 border-r">${avoidLastRate}%</td>
+                        <td class="p-3">${tobiRate}%</td>
                     </tr>`;
                 }).join('');
         }
