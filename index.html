@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>麻雀成績管理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+    </style>
+</head>
+<body class="bg-blue-50 text-gray-800 font-sans min-h-screen">
+
+    <nav class="bg-white shadow-md p-4 sticky top-0 z-10">
+        <div class="max-w-md mx-auto flex justify-around text-sm font-bold text-gray-600">
+            <button onclick="switchTab('dashboard')" class="hover:text-blue-600">成績表</button>
+            <button onclick="switchTab('members')" class="hover:text-blue-600">メンバー</button>
+            <button onclick="switchTab('register')" class="hover:text-blue-600">成績登録</button>
+            <button onclick="switchTab('history')" class="hover:text-blue-600">対戦履歴</button>
+        </div>
+    </nav>
+
+    <div class="max-w-md mx-auto p-4">
+        <div id="dashboard" class="tab-content active">
+            <h2 class="text-xl font-bold mb-4">成績表</h2>
+            <div class="bg-white rounded-lg shadow overflow-x-auto">
+                <table class="w-full text-center text-sm border-collapse">
+                    <thead class="bg-gray-100 border-b">
+                        <tr>
+                            <th class="p-2 border-r">プレイヤー</th>
+                            <th class="p-2 border-r">対局数</th>
+                            <th class="p-2 border-r">合計Pt</th>
+                            <th class="p-2">平均着順</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ranking-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="members" class="tab-content">
+            <h2 class="text-xl font-bold mb-4">メンバー管理</h2>
+            <div class="bg-white p-4 rounded-lg shadow mb-4">
+                <input type="text" id="new-member-name" class="w-full border p-2 rounded mb-2" placeholder="名前を入力">
+                <button onclick="addMember()" class="w-full bg-blue-500 text-white font-bold py-2 rounded">追加</button>
+            </div>
+            <div id="member-list" class="space-y-2"></div>
+        </div>
+
+        <div id="register" class="tab-content">
+            <h2 class="text-xl font-bold mb-4">成績登録</h2>
+            <div class="bg-white p-4 rounded-lg shadow">
+                <div class="mb-4">
+                    <input type="date" id="game-date" class="w-full border p-2 rounded">
+                </div>
+                <div class="mb-4">
+                    <select id="game-rate" class="w-full border p-2 rounded">
+                        <option value="30">30円</option>
+                        <option value="50">50円</option>
+                        <option value="100">100円</option>
+                    </select>
+                </div>
+                <div id="player-inputs" class="space-y-4 mb-4"></div>
+                <div class="text-right text-sm text-gray-500 mb-4">スコア合計 = <span id="total-score">0</span></div>
+                <button onclick="registerGame()" class="w-full bg-blue-600 text-white font-bold py-3 rounded">この成績を登録する</button>
+            </div>
+        </div>
+
+        <div id="history" class="tab-content">
+            <h2 class="text-xl font-bold mb-4">対戦履歴一覧</h2>
+            <div id="history-list" class="space-y-4"></div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+        import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+
+        // =========================================================
+        // ↓↓↓ Firebaseの設定をここに貼り付けます ↓↓↓
+        // =========================================================
+        const firebaseConfig = {
+  apiKey: "AIzaSyDAL8j6w244yoc_sZEeJyae3-b9lfDmtLo",
+  authDomain: "koenji-d4dcc.firebaseapp.com",
+  projectId: "koenji-d4dcc",
+  storageBucket: "koenji-d4dcc.firebasestorage.app",
+  messagingSenderId: "898444529856",
+  appId: "1:898444529856:web:125135a576f69231acdd25",
+  measurementId: "G-HL2HKHSJ2P"
+};
+        // =========================================================
+        // ↑↑↑ ここまで ↑↑↑
+        // =========================================================
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        let members = [];
+        let games = [];
+
+        // 起動時にFirebaseからデータを読み込む
+        async function loadData() {
+            try {
+                const membersSnap = await getDocs(collection(db, "members"));
+                members = membersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+                const gamesSnap = await getDocs(collection(db, "games"));
+                games = gamesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+                document.getElementById('game-date').valueAsDate = new Date();
+                renderMembers();
+                renderPlayerInputs();
+                renderHistory();
+                renderDashboard();
+            } catch (e) {
+                console.error("データの読み込みに失敗しました", e);
+                alert("データベースに接続できません。Firebaseの設定とセキュリティルールを確認してください。");
+            }
+        }
+
+        window.onload = loadData;
+
+        // タブ切り替え
+        window.switchTab = (tabId) => {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            if(tabId === 'dashboard') renderDashboard();
+            if(tabId === 'register') renderPlayerInputs();
+        }
+
+        // メンバー追加 (Firebaseに保存)
+        window.addMember = async () => {
+            const nameInput = document.getElementById('new-member-name');
+            const name = nameInput.value.trim();
+            if (!name) return alert('名前を入力してください');
+            
+            try {
+                const docRef = await addDoc(collection(db, "members"), { name: name });
+                members.push({ id: docRef.id, name: name });
+                nameInput.value = '';
+                renderMembers();
+                renderPlayerInputs();
+            } catch (e) {
+                console.error("エラー", e);
+            }
+        }
+
+        // メンバー削除 (Firebaseから削除)
+        window.deleteMember = async (id) => {
+            if(!confirm('削除しますか？')) return;
+            try {
+                await deleteDoc(doc(db, "members", id));
+                members = members.filter(m => m.id !== id);
+                renderMembers();
+                renderPlayerInputs();
+            } catch (e) {
+                console.error("エラー", e);
+            }
+        }
+
+        // 成績登録 (Firebaseに保存)
+        window.registerGame = async () => {
+            const date = document.getElementById('game-date').value;
+            const rate = document.getElementById('game-rate').value;
+            const selects = document.querySelectorAll('.player-select');
+            const scores = document.querySelectorAll('.player-score');
+            
+            let gameResults = [];
+            for(let i=0; i<4; i++) {
+                const memberId = selects[i].value;
+                const score = Number(scores[i].value);
+                if(!memberId) return alert('4人全員を選択してください');
+                
+                let point = (score - 30000) / 1000; 
+                gameResults.push({ memberId, score, point });
+            }
+
+            gameResults.sort((a, b) => b.score - a.score);
+            gameResults.forEach((res, index) => res.rank = index + 1);
+
+            const newGame = { date, rate, results: gameResults, createdAt: Date.now() };
+
+            try {
+                const docRef = await addDoc(collection(db, "games"), newGame);
+                games.push({ id: docRef.id, ...newGame });
+                alert('登録しました！');
+                switchTab('history');
+                renderHistory();
+                renderDashboard();
+            } catch (e) {
+                console.error("エラー", e);
+            }
+        }
+
+        // 合計点数計算
+        window.calculateTotal = () => {
+            const scores = Array.from(document.querySelectorAll('.player-score')).map(el => Number(el.value) || 0);
+            document.getElementById('total-score').innerText = scores.reduce((a, b) => a + b, 0);
+        }
+
+        // --- 画面への描画処理 ---
+        function renderMembers() {
+            const list = document.getElementById('member-list');
+            list.innerHTML = members.map(m => `
+                <div class="bg-white p-3 rounded shadow flex justify-between items-center">
+                    <span class="font-bold">${m.name}</span>
+                    <button onclick="deleteMember('${m.id}')" class="bg-red-100 text-red-600 px-3 py-1 rounded text-sm">削除</button>
+                </div>
+            `).join('');
+        }
+
+        function renderPlayerInputs() {
+            const container = document.getElementById('player-inputs');
+            const memberOptions = `<option value="">選択してください</option>` + 
+                                  members.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+            
+            let html = '';
+            for(let i=0; i<4; i++) {
+                html += `
+                <div class="flex space-x-2 border-b pb-2">
+                    <select class="player-select flex-1 border p-2 rounded bg-gray-50">${memberOptions}</select>
+                    <input type="number" class="player-score w-24 border p-2 rounded text-right" placeholder="点数" oninput="calculateTotal()">
+                </div>`;
+            }
+            container.innerHTML = html;
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('history-list');
+            const sortedGames = [...games].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            
+            list.innerHTML = sortedGames.map(game => {
+                const resultsHtml = game.results.map(r => {
+                    const member = members.find(m => m.id === r.memberId);
+                    const name = member ? member.name : '不明';
+                    const ptColor = r.point > 0 ? 'text-blue-600' : (r.point < 0 ? 'text-red-600' : 'text-gray-600');
+                    return `<div class="flex justify-between text-sm border-b py-1 border-dashed">
+                                <span>${name}</span>
+                                <span class="font-bold ${ptColor}">${r.point > 0 ? '+' : ''}${r.point.toFixed(1)} pt</span>
+                            </div>`;
+                }).join('');
+
+                return `
+                <div class="bg-white p-4 rounded shadow">
+                    <div class="text-xs text-gray-500 mb-2 font-bold flex justify-between">
+                        <span>${game.date}</span>
+                        <span>レート: ${game.rate}円</span>
+                    </div>
+                    <div class="bg-blue-50 p-2 rounded">
+                        ${resultsHtml}
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function renderDashboard() {
+            const body = document.getElementById('ranking-body');
+            let stats = {};
+
+            members.forEach(m => {
+                stats[m.id] = { name: m.name, games: 0, totalPoint: 0, ranks: [] };
+            });
+
+            games.forEach(game => {
+                game.results.forEach(res => {
+                    if(stats[res.memberId]) {
+                        stats[res.memberId].games++;
+                        stats[res.memberId].totalPoint += res.point;
+                        stats[res.memberId].ranks.push(res.rank);
+                    }
+                });
+            });
+
+            body.innerHTML = Object.values(stats)
+                .filter(s => s.games > 0)
+                .sort((a, b) => b.totalPoint - a.totalPoint)
+                .map(s => {
+                    const avgRank = (s.ranks.reduce((a,b)=>a+b, 0) / s.games).toFixed(2);
+                    const ptColor = s.totalPoint > 0 ? 'text-blue-600' : 'text-red-600';
+                    return `
+                    <tr class="border-b">
+                        <td class="p-2 border-r font-bold text-blue-700">${s.name}</td>
+                        <td class="p-2 border-r">${s.games}</td>
+                        <td class="p-2 border-r font-bold ${ptColor}">${s.totalPoint > 0 ? '+' : ''}${s.totalPoint.toFixed(1)}</td>
+                        <td class="p-2">${avgRank}</td>
+                    </tr>`;
+                }).join('');
+        }
+    </script>
+</body>
+</html>
